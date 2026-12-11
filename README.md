@@ -22,15 +22,15 @@ Sakshi Mankape
 - `Silver_To_Gold.ipynb` — Gold load & merge logic
 - `SQL query 1.sql` — Control plane DDL & seed scripts
 - `SQL query 2.sql` — Run-status audit & reset queries
-- `docs/Repository-Map.docx` — Artifact-to-stage mapping reference
+- `docs/Repository Map.png` — Artifact-to-stage mapping reference
 - `docs/screenshots/` — Pipeline execution proof screenshots
 
 ## Pipeline Execution Proof
 - Master Pipeline (`file_data_master_pl`): **Succeeded** (`d7bd1995-6e4f-469f-bd2c-895e40eff01a`, `12/10/2026`)
 - Child Pipeline (`pl_file_system_data_process1`): **Succeeded** (`386db879-462e-4694-8662-bdc09504b882`, `12/11/2026`)
 
-![Child Pipeline Output](docs/screenshots/child-pipeline-output.png)
 ![Master Pipeline Output](docs/screenshots/master-pipeline-output.png)
+![Child Pipeline Output](docs/screenshots/child-pipeline-output.png)
 
 ## Known Limitations / Future Hardening
 - Align `SILVER_CONFIGURATION_TABLE` seed names with lakehouse-qualified targets (`bronze.dbo.*`, `silver.dbo.*`).
