@@ -1,39 +1,76 @@
-# Microsoft Fabric Metadata-Driven Logistics Medallion Pipeline
+# Fabric Logistics Control-Plane & Medallion Pipeline
 
-Metadata-driven Medallion Lakehouse and Warehouse pipeline in Microsoft Fabric for Salesforce-sourced Logistics/TMS entities (`Account` and `Equipment`).
+An end-to-end **metadata-driven Lakehouse and Warehouse pipeline** in Microsoft Fabric for Salesforce-sourced logistics/TMS entities (`Account` and `Equipment`), built and validated in a trial workspace with guarded orchestration, schema evolution notes, and real execution logs.
 
-## Author
-Sakshi Mankape
+> **Maintainer:** Sakshi Mankape | **Stack:** Microsoft Fabric (OneLake, Lakehouse, Data Warehouse, Data Pipelines), PySpark, Spark SQL, T-SQL, Delta Lake
 
-## Architecture Overview
-- **Control Plane (`DW.CONFIGURATION`):** Manages object seeds, pipeline lock/audit status (`pipeline_run_status`), Silver/Gold metadata (`SILVER_CONFIGURATION_TABLE`, `GOLD_OBJECTS_CONFIGURATION`), and field mappings (`Column_Mapping`).
-- **Orchestration:** `pipeline/file_data_master_pl.json` checks run status, updates lock flags, and invokes `pl_file_system_data_process1`.
-- **Medallion Flow:**
-  1. `notebooks/Load_Bronze_Initial_Full_Load.ipynb` -> `bronze.dbo.Account`, `bronze.dbo.Equipment`
-  2. `notebooks/Bronze_To_Silver_Logistic.ipynb` -> `silver.dbo.Account`, `silver.dbo.Equipment`
-  3. `notebooks/Silver_To_Gold.ipynb` -> `gold.dbo.DIM_ACCOUNT_DETAILS`, `gold.dbo.FACT_EQUIPMENT`
+## Why This Project Stands Out
+- **Lock-Aware Orchestration:** Uses `DW.CONFIGURATION.pipeline_run_status` to check whether the previous run completed before invoking child processing, paired with failure/alert handling (`Act-Email-Notification` in the sanitized template).
+- **Config-Driven Layers:** Separates ingestion seeds (`OBJECTS_CONFIGURATION_TABLE`), Silver merge metadata (`SILVER_CONFIGURATION_TABLE`), Gold targets (`GOLD_OBJECTS_CONFIGURATION`), and column mappings (`Column_Mapping`).
+- **Honest Engineering Notes:** Documents exact schema/seed drift discovered during testing, plus Spark capacity throttling (`HTTP 430`) mitigation strategies for Fabric trial environments.
 
-## Repository Structure
-- `notebooks/bronze_ddl.ipynb` — Bronze table definitions
-- `notebooks/Load_Bronze_Initial_Full_Load.ipynb` — Initial Bronze ingestion
-- `notebooks/silver_ddL.ipynb` — Silver table definitions
-- `notebooks/Bronze_To_Silver_Logistic.ipynb` — Metadata-driven Silver transformations & merge
-- `notebooks/GOLD_DDL.ipynb` — Gold dimension/fact definitions
-- `notebooks/Silver_To_Gold.ipynb` — Gold load & merge logic
-- `sql/SQL query 1.sql` — Control plane DDL & seed scripts
-- `sql/SQL query 2.sql` — Run-status audit & reset queries
-- `pipeline/file_data_master_pl.json` — Sanitized master orchestration pipeline definition
-- `docs/Repository Map.png` — Artifact-to-stage mapping reference
-- `docs/screenshots/` — Pipeline execution proof screenshots
+## System Architecture
 
-## Pipeline Execution Proof
-- Master Pipeline (`file_data_master_pl`): **Succeeded** (`d7bd1995-6e4f-469f-bd2c-895e40eff01a`, `12/10/2026`)
-- Child Pipeline (`pl_file_system_data_process1`): **Succeeded** (`386db879-462e-4694-8662-bdc09504b882`, `12/11/2026`)
+```text
+Salesforce TMS (Account, Equipment)
+        │
+        ▼
+[Fabric Data Pipeline: file_data_master_pl]
+  ├── Set Variable (start timestamp)
+  ├── Lookup (DW.CONFIGURATION.pipeline_run_status)
+  └── If Condition
+        ├── True  ──▶ Flag Check/Update ──▶ Invoke pl_file_system_data_process1
+        └── False ──▶ Alert Notification (skipped run)
+                                                    │
+        ┌───────────────────────────────────────────┘
+        ▼
+[Child Pipeline: pl_file_system_data_process1]
+  ├── Bronze  : notebooks/Load_Bronze_Initial_Full_Load.ipynb  ──▶ bronze.dbo.*
+  ├── Silver  : notebooks/Bronze_To_Silver_Logistic.ipynb      ──▶ silver.dbo.*
+  └── Gold    : notebooks/Silver_To_Gold.ipynb                 ──▶ gold.dbo.*
 
-![Master Pipeline Output](docs/screenshots/master-pipeline-output.png)
-![Child Pipeline Output](docs/screenshots/child-pipeline-output.png)
+Repository Layout
 
-## Known Limitations / Future Hardening
-- Align `SILVER_CONFIGURATION_TABLE` seed names with lakehouse-qualified targets (`bronze.dbo.*`, `silver.dbo.*`).
-- Verify `handle_nulls` and `data_type_casting` DataFrame reassignment in `notebooks/Bronze_To_Silver_Logistic.ipynb`.
-- Enforce `IS_RUN == 1` filtering and dynamic merge key handling in `notebooks/Silver_To_Gold.ipynb`.
+microsoft-fabric-logistics-pipeline/
+├── docs/
+│   ├── Repository Map.png
+│   └── screenshots/
+│       ├── master-pipeline-output.png
+│       └── child-pipeline-output.png
+├── notebooks/
+│   ├── bronze_ddl.ipynb
+│   ├── Load_Bronze_Initial_Full_Load.ipynb
+│   ├── silver_ddL.ipynb
+│   ├── Bronze_To_Silver_Logistic.ipynb
+│   ├── GOLD_DDL.ipynb
+│   └── Silver_To_Gold.ipynb
+├── pipeline/
+│   └── file_data_master_pl.json        # Sanitized master pipeline export
+├── sql/
+│   ├── SQL query 1.sql                 # Control-plane DDL & initial seeds
+│   └── SQL query 2.sql                 # Audit & run-status maintenance queries
+├── .gitignore
+└── README.md
+
+Verified Pipeline Runs
+
+Pipeline,Role,Status,Run ID,Date
+file_data_master_pl,Master guard & orchestrator,Succeeded,d7bd1995-6e4f-469f-bd2c-895e40eff01a,12/10/2026
+pl_file_system_data_process1,Medallion notebook runner,Succeeded,386db879-462e-4694-8662-bdc09504b882,12/11/2026
+
+Sanitization & Re-Import Notes
+pipeline/file_data_master_pl.json is sanitized for public hosting (workspace/artifact IDs, endpoints, connection IDs, and alert recipients are replaced with placeholders).
+
+Before re-importing into Fabric, update the connection/artifact references and verify the post-run is_last_run_completed update behavior matches your desired retry policy.
+
+Raw CSV/Excel extracts are intentionally excluded via .gitignore.
+
+Known Issues & Next Hardening Steps
+Seed & DDL Alignment: Reconcile LastActivityDate and qualified table names (bronze.dbo.*, silver.dbo.*) across SILVER_CONFIGURATION_TABLE seeds and DDL notebooks, and make DROP statements idempotent (IF EXISTS).
+
+Idempotent Control Seeds: Prevent duplicate pipeline_run_status rows when re-running setup and audit SQL scripts.
+
+Transformation Guards: Verify handle_nulls and data_type_casting DataFrame reassignment in notebooks/Bronze_To_Silver_Logistic.ipynb, and enforce IS_RUN == 1 plus dynamic merge keys in notebooks/Silver_To_Gold.ipynb.
+
+Trial Capacity Resilience: Cancel idle Livy sessions in Monitoring hub and keep child notebooks sequential to reduce HTTP 430 (TooManyRequestsForCapacity) throttling.
+
