@@ -7,21 +7,22 @@ Sakshi Mankape
 
 ## Architecture Overview
 - **Control Plane (`DW.CONFIGURATION`):** Manages object seeds, pipeline lock/audit status (`pipeline_run_status`), Silver/Gold metadata (`SILVER_CONFIGURATION_TABLE`, `GOLD_OBJECTS_CONFIGURATION`), and field mappings (`Column_Mapping`).
-- **Orchestration:** `file_data_master_pl` checks run status, updates lock flags, and invokes `pl_file_system_data_process1`.
+- **Orchestration:** `pipeline/file_data_master_pl.json` checks run status, updates lock flags, and invokes `pl_file_system_data_process1`.
 - **Medallion Flow:**
-  1. `Load_Bronze_Initial_Full_Load.ipynb` -> `bronze.dbo.Account`, `bronze.dbo.Equipment`
-  2. `Bronze_To_Silver_Logistic.ipynb` -> `silver.dbo.Account`, `silver.dbo.Equipment`
-  3. `Silver_To_Gold.ipynb` -> `gold.dbo.DIM_ACCOUNT_DETAILS`, `gold.dbo.FACT_EQUIPMENT`
+  1. `notebooks/Load_Bronze_Initial_Full_Load.ipynb` -> `bronze.dbo.Account`, `bronze.dbo.Equipment`
+  2. `notebooks/Bronze_To_Silver_Logistic.ipynb` -> `silver.dbo.Account`, `silver.dbo.Equipment`
+  3. `notebooks/Silver_To_Gold.ipynb` -> `gold.dbo.DIM_ACCOUNT_DETAILS`, `gold.dbo.FACT_EQUIPMENT`
 
 ## Repository Structure
-- `bronze_ddl.ipynb` — Bronze table definitions
-- `Load_Bronze_Initial_Full_Load.ipynb` — Initial Bronze ingestion
-- `silver_ddL.ipynb` — Silver table definitions
-- `Bronze_To_Silver_Logistic.ipynb` — Metadata-driven Silver transformations & merge
-- `GOLD_DDL.ipynb` — Gold dimension/fact definitions
-- `Silver_To_Gold.ipynb` — Gold load & merge logic
-- `SQL query 1.sql` — Control plane DDL & seed scripts
-- `SQL query 2.sql` — Run-status audit & reset queries
+- `notebooks/bronze_ddl.ipynb` — Bronze table definitions
+- `notebooks/Load_Bronze_Initial_Full_Load.ipynb` — Initial Bronze ingestion
+- `notebooks/silver_ddL.ipynb` — Silver table definitions
+- `notebooks/Bronze_To_Silver_Logistic.ipynb` — Metadata-driven Silver transformations & merge
+- `notebooks/GOLD_DDL.ipynb` — Gold dimension/fact definitions
+- `notebooks/Silver_To_Gold.ipynb` — Gold load & merge logic
+- `sql/SQL query 1.sql` — Control plane DDL & seed scripts
+- `sql/SQL query 2.sql` — Run-status audit & reset queries
+- `pipeline/file_data_master_pl.json` — Sanitized master orchestration pipeline definition
 - `docs/Repository Map.png` — Artifact-to-stage mapping reference
 - `docs/screenshots/` — Pipeline execution proof screenshots
 
@@ -34,5 +35,5 @@ Sakshi Mankape
 
 ## Known Limitations / Future Hardening
 - Align `SILVER_CONFIGURATION_TABLE` seed names with lakehouse-qualified targets (`bronze.dbo.*`, `silver.dbo.*`).
-- Verify `handle_nulls` and `data_type_casting` DataFrame reassignment in `Bronze_To_Silver_Logistic.ipynb`.
-- Enforce `IS_RUN == 1` filtering and dynamic merge key handling in `Silver_To_Gold.ipynb`.
+- Verify `handle_nulls` and `data_type_casting` DataFrame reassignment in `notebooks/Bronze_To_Silver_Logistic.ipynb`.
+- Enforce `IS_RUN == 1` filtering and dynamic merge key handling in `notebooks/Silver_To_Gold.ipynb`.
