@@ -1,1 +1,228 @@
-
+{
+    "name": "file_data_master_pl",
+    "objectId": "<PIPELINE_OBJECT_ID>",
+    "properties": {
+        "activities": [
+            {
+                "name": "Act-Set-Variable-Pipeline-Start-Time",
+                "type": "SetVariable",
+                "dependsOn": [],
+                "policy": {
+                    "secureOutput": false,
+                    "secureInput": false
+                },
+                "typeProperties": {
+                    "variableName": "V_Pipeline_Start_Time",
+                    "value": {
+                        "value": "@utcNow()",
+                        "type": "Expression"
+                    }
+                }
+            },
+            {
+                "name": "Act-Lookup-To-Get-Last-Run-Completed-Status",
+                "type": "Lookup",
+                "dependsOn": [
+                    {
+                        "activity": "Act-Set-Variable-Pipeline-Start-Time",
+                        "dependencyConditions": [
+                            "Succeeded"
+                        ]
+                    }
+                ],
+                "policy": {
+                    "timeout": "0.12:00:00",
+                    "retry": 0,
+                    "retryIntervalInSeconds": 30,
+                    "secureOutput": false,
+                    "secureInput": false
+                },
+                "typeProperties": {
+                    "source": {
+                        "type": "DataWarehouseSource",
+                        "sqlReaderQuery": {
+                            "value": "SELECT is_last_run_completed FROM CONFIGURATION.[pipeline_run_status] WHERE pipeline_name = '@{pipeline().PipelineName}'",
+                            "type": "Expression"
+                        },
+                        "queryTimeout": "02:00:00",
+                        "partitionOption": "None"
+                    },
+                    "firstRowOnly": false,
+                    "datasetSettings": {
+                        "annotations": [],
+                        "linkedService": {
+                            "name": "DW",
+                            "properties": {
+                                "annotations": [],
+                                "type": "DataWarehouse",
+                                "typeProperties": {
+                                    "endpoint": "<FABRIC_DW_ENDPOINT>",
+                                    "artifactId": "<DW_ARTIFACT_ID>",
+                                    "workspaceId": "<FABRIC_WORKSPACE_ID>"
+                                }
+                            }
+                        },
+                        "type": "DataWarehouseTable",
+                        "schema": []
+                    }
+                }
+            },
+            {
+                "name": "Act-If-Check-Last-Pipeline-Run-Status",
+                "type": "IfCondition",
+                "dependsOn": [
+                    {
+                        "activity": "Act-Lookup-To-Get-Last-Run-Completed-Status",
+                        "dependencyConditions": [
+                            "Succeeded"
+                        ]
+                    }
+                ],
+                "typeProperties": {
+                    "expression": {
+                        "value": "@equals(activity('Act-Lookup-To-Get-Last-Run-Completed-Status').output.value[0].is_last_run_completed, 1)",
+                        "type": "Expression"
+                    },
+                    "ifFalseActivities": [
+                        {
+                            "name": "Act-Email-Notification",
+                            "type": "Office365Email",
+                            "dependsOn": [],
+                            "policy": {
+                                "timeout": "0.12:00:00",
+                                "retry": 0,
+                                "retryIntervalInSeconds": 30,
+                                "secureOutput": false,
+                                "secureInput": false
+                            },
+                            "typeProperties": {
+                                "to": "<ALERT_EMAIL>",
+                                "subject": "Pipeline Alert: Last Run Not Completed - file_data_master_pl",
+                                "body": "<p>Hi Team,</p>\n<p><br></p>\n<p>The previous run of pipeline 'file_data_master_pl' did not complete (is_last_run_completed = 0). Hence, the current execution has been skipped.</p>\n<p><br></p>\n<p>Please check the pipeline run status and logs.</p>"
+                            },
+                            "externalReferences": {
+                                "connection": "<OFFICE365_CONNECTION_ID>"
+                            }
+                        }
+                    ],
+                    "ifTrueActivities": [
+                        {
+                            "name": "Act-script-Update-Last-Pipeline-Run-Status-Flag-To-1",
+                            "type": "Script",
+                            "dependsOn": [],
+                            "policy": {
+                                "timeout": "0.12:00:00",
+                                "retry": 0,
+                                "retryIntervalInSeconds": 30,
+                                "secureOutput": false,
+                                "secureInput": false
+                            },
+                            "linkedService": {
+                                "name": "DW",
+                                "properties": {
+                                    "annotations": [],
+                                    "type": "DataWarehouse",
+                                    "typeProperties": {
+                                        "endpoint": "<FABRIC_DW_ENDPOINT>",
+                                        "artifactId": "<DW_ARTIFACT_ID>",
+                                        "workspaceId": "<FABRIC_WORKSPACE_ID>"
+                                    }
+                                }
+                            },
+                            "typeProperties": {
+                                "scripts": [
+                                    {
+                                        "type": "Query",
+                                        "text": {
+                                            "value": "UPDATE CONFIGURATION.[pipeline_run_status] SET is_last_run_completed = 1 WHERE pipeline_name = '@{pipeline().PipelineName}'",
+                                            "type": "Expression"
+                                        }
+                                    }
+                                ],
+                                "scriptBlockExecutionTimeout": "02:00:00"
+                            }
+                        },
+                        {
+                            "name": "Act-Invoke-File-System-Data-Process",
+                            "type": "InvokePipeline",
+                            "dependsOn": [
+                                {
+                                    "activity": "Act-script-Update-Last-Pipeline-Run-Status-Flag-To-1",
+                                    "dependencyConditions": [
+                                        "Succeeded"
+                                    ]
+                                }
+                            ],
+                            "policy": {
+                                "timeout": "0.12:00:00",
+                                "retry": 0,
+                                "retryIntervalInSeconds": 30,
+                                "secureOutput": false,
+                                "secureInput": false
+                            },
+                            "typeProperties": {
+                                "waitOnCompletion": true,
+                                "operationType": "InvokeFabricPipeline",
+                                "pipelineId": "<CHILD_PIPELINE_ID>",
+                                "workspaceId": "<FABRIC_WORKSPACE_ID>"
+                            },
+                            "externalReferences": {
+                                "connection": "<INVOKE_PIPELINE_CONNECTION_ID>"
+                            }
+                        },
+                        {
+                            "name": "Act-script-Update-Last-Pipeline-Run-Status-Confirm-1",
+                            "type": "Script",
+                            "dependsOn": [
+                                {
+                                    "activity": "Act-Invoke-File-System-Data-Process",
+                                    "dependencyConditions": [
+                                        "Succeeded"
+                                    ]
+                                }
+                            ],
+                            "policy": {
+                                "timeout": "0.12:00:00",
+                                "retry": 0,
+                                "retryIntervalInSeconds": 30,
+                                "secureOutput": false,
+                                "secureInput": false
+                            },
+                            "linkedService": {
+                                "name": "DW",
+                                "properties": {
+                                    "annotations": [],
+                                    "type": "DataWarehouse",
+                                    "typeProperties": {
+                                        "endpoint": "<FABRIC_DW_ENDPOINT>",
+                                        "artifactId": "<DW_ARTIFACT_ID>",
+                                        "workspaceId": "<FABRIC_WORKSPACE_ID>"
+                                    }
+                                }
+                            },
+                            "typeProperties": {
+                                "scripts": [
+                                    {
+                                        "type": "Query",
+                                        "text": {
+                                            "value": "UPDATE CONFIGURATION.[pipeline_run_status] SET is_last_run_completed = 1 WHERE pipeline_name = '@{pipeline().PipelineName}'",
+                                            "type": "Expression"
+                                        }
+                                    }
+                                ],
+                                "scriptBlockExecutionTimeout": "02:00:00"
+                            }
+                        }
+                    ]
+                }
+            }
+        ],
+        "variables": {
+            "V_Pipeline_Start_Time": {
+                "type": "String"
+            }
+        },
+        "lastModifiedByObjectId": "<MODIFIED_BY_OBJECT_ID>",
+        "lastPublishTime": "2026-12-11T18:39:16Z"
+    }
+}
