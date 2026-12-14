@@ -1,6 +1,6 @@
 # Logistics Data Platform on Microsoft Fabric
 
-A metadata-driven **Bronze → Silver → Gold** data pipeline built on Microsoft Fabric (Lakehouse, Warehouse, and Data Pipelines) for Salesforce-sourced logistics entities (`Account` and `Equipment`). Rebuilt and verified in a Fabric trial workspace with lock-aware orchestration, sanitized pipeline exports, and documented fixes (see [What I Changed](#what-i-changed-vs-the-reference-architecture))[cite: 4, 15].
+A metadata-driven **Bronze → Silver → Gold** data pipeline built on Microsoft Fabric (Lakehouse, Warehouse, and Data Pipelines) for Salesforce-sourced logistics entities (`Account` and `Equipment`). Rebuilt and verified in a Fabric trial workspace with lock-aware orchestration, sanitized pipeline exports, and documented fixes (see [What I Changed](#what-i-changed-vs-the-reference-architecture))
 
 ## Architecture
 
