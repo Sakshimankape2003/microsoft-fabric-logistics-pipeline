@@ -1,6 +1,6 @@
 # Logistics Data Platform on Microsoft Fabric
 
-A metadata-driven **Bronze → Silver → Gold** data pipeline built on Microsoft Fabric (Lakehouse, Warehouse, and Data Pipelines) for Salesforce-sourced logistics entities (`Account` and `Equipment`). Rebuilt and verified in a Fabric trial workspace with lock-aware orchestration, sanitized pipeline exports, and documented fixes[cite: 15].
+A metadata-driven **Bronze → Silver → Gold** data pipeline built on Microsoft Fabric (Lakehouse, Warehouse, and Data Pipelines) for Salesforce-sourced logistics entities (`Account` and `Equipment`). Rebuilt and verified in a Fabric trial workspace with lock-aware orchestration, sanitized pipeline exports, and documented fixes (see [What I Changed](#what-i-changed-vs-the-reference-architecture))[cite: 4, 15].
 
 ## Architecture
 
@@ -26,7 +26,7 @@ flowchart TD
 
 ## Metadata-Driven Design
 
-Control-plane behavior is managed through `DW.CONFIGURATION` tables and SQL scripts[cite: 15]:
+Control-plane behavior is managed through `DW.CONFIGURATION` tables and SQL scripts:
 
 | Config / Artifact | Purpose |
 | :--- | :--- |
@@ -49,7 +49,7 @@ Control-plane behavior is managed through `DW.CONFIGURATION` tables and SQL scri
 
 ## What I Changed vs the Reference Architecture
 
-Rebuilt and hardened while validating the pipeline in a Fabric trial workspace[cite: 15]:
+Rebuilt and hardened while validating the pipeline in a Fabric trial workspace:
 
 * **Master lock / status-flag reset fix:** Corrected the post-run status-flag update in `pipeline/file_data_master_pl.json` (`pipeline_run_status`) so a completed run cleanly resets the lock instead of blocking subsequent runs.
 * **Two-tier master/child orchestration:** Separated gating/status control (`file_data_master_pl`) from layer execution (`pl_file_system_data_process1`) and captured verified run IDs across executions.
@@ -84,7 +84,7 @@ sql/
   SQL query 2.sql
 .gitignore
 README.md
-```
+```[cite: 7, 15]
 
 ## Tech Stack
 
