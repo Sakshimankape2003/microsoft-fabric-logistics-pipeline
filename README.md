@@ -5,15 +5,25 @@ A metadata-driven **Bronze → Silver → Gold** data pipeline built on Microsof
 ## Architecture
 
 ```mermaid
-flowchart LR
-  P["Data Pipeline<br/>file_data_master_pl"] -. "gates & invokes" .-> C["Child Pipeline<br/>pl_file_system_data_process1"]
-  C -. "runs layers" .-> B
-  SRC["Salesforce TMS<br/>Account & Equipment"] --> B[("Bronze Lakehouse<br/>bronze.dbo.*")]
-  CFG[("Warehouse DW<br/>CONFIGURATION tables")] --> B
-  B --> S[("Silver Lakehouse<br/>silver.dbo.*")]
-  CFG --> S
-  S --> G[("Gold Warehouse/Lakehouse<br/>DIM_ACCOUNT_DETAILS<br/>FACT_EQUIPMENT")]
-  CFG --> G
+flowchart TD
+  subgraph ORCH["Orchestration & Control Plane"]
+    direction LR
+    P["Master Pipeline<br/>file_data_master_pl<br/>(Lock & Status Gate)"] -->|"invokes"| C["Child Pipeline<br/>pl_file_system_data_process1"]
+    CFG[("Warehouse DW<br/>DW.CONFIGURATION<br/>Metadata & Run Status")] <-->|"reads / updates"| P
+  end
+
+  subgraph MEDALLION["Medallion Data Flow (OneLake)"]
+    direction LR
+    SRC(["Salesforce TMS<br/>Account & Equipment"]) -->|"Full Load"| B[("Bronze Lakehouse<br/>bronze.dbo.*")]
+    B -->|"Clean & Merge"| S[("Silver Lakehouse<br/>silver.dbo.*")]
+    S -->|"Star Schema"| G[("Gold Layer<br/>DIM_ACCOUNT_DETAILS<br/>FACT_EQUIPMENT")]
+  end
+
+  C -.->|"executes notebooks"| B
+  C -.->|"executes notebooks"| S
+  C -.->|"executes notebooks"| G
+  CFG -.->|"drives rules & mappings"| S
+  CFG -.->|"drives targets"| G
 ```
 
 | Layer / Component | Role | Repo File |
